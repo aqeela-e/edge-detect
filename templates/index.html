@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Sistem Pengolahan Citra Digital</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    .img-box { width:100%; max-width:540px; height:auto; border:1px solid #ddd; padding:6px; background:#fafafa; }
+    .center { display:flex; align-items:center; justify-content:center; }
+    .small-note { font-size:0.9rem; color:#666; }
+    .info-box { background-color: #e7f3ff; border-left: 4px solid #0d6efd; padding: 10px; margin: 10px 0; }
+    .operation-section { border-left: 3px solid #0dcaf0; padding-left: 10px; margin: 10px 0; }
+    .color-palette { display: flex; height: 30px; margin: 5px 0; border-radius: 4px; overflow: hidden; }
+    .color-swatch { flex: 1; }
+    .realtime-controls { background: #f8f9fa; border-radius: 8px; padding: 15px; margin: 10px 0; }
+    .slider-container { margin: 10px 0; }
+    .slider-label { display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: 500; }
+    .range-slider { width: 100%; height: 6px; border-radius: 3px; background: #e9ecef; outline: none; }
+    .header-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .feature-list { list-style: none; padding-left: 0; }
+    .feature-list li { margin-bottom: 8px; padding-left: 1.5rem; position: relative; }
+    .feature-list li:before { content: "•"; position: absolute; left: 0.5rem; color: #0d6efd; font-weight: bold; }
+    .params-section { background: #f8f9fa; border-radius: 8px; padding: 15px; margin: 10px 0; }
+    .param-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+    .param-row label { flex: 1; margin-bottom: 0; }
+    .param-row input, .param-row select { flex: 2; }
+  </style>
+</head>
+<body class="bg-light">
+<div class="container py-4">
+  <div class="header-card rounded p-4 mb-4">
+    <h2 class="mb-3">Sistem Pengolahan Citra Digital</h2>
+    <p class="mb-0">Alat canggih untuk analisis gradient, deteksi tepi, dan transformasi Hough pada gambar digital</p>
+  </div>
+
+  <div class="info-box">
+    <strong>Fokus Aplikasi:</strong> Sistem komprehensif pengolahan citra digital yang menampilkan operator gradient (Gaussian, Laplace, Sobel, Prewitt, Roberts, Canny) dan transformasi Hough (garis, lingkaran, kurva).
+  </div>
+
+  <form id="mainForm" method="POST" enctype="multipart/form-data">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card p-3">
+          <h5>Unggah Gambar</h5>
+
+          <div class="mb-2">
+            <label class="form-label small-note">Pilih file gambar:</label>
+            <input class="form-control" type="file" name="file" id="fileInput" accept=".png,.jpg,.jpeg,.bmp,.tiff,.tif">
+          </div>
+
+          <hr>
+          <h6>Operasi Pengolahan Citra</h6>
+          <div class="mb-2">
+            <label class="form-label small-note">Kategori:</label>
+            <select id="category" name="category" class="form-select" onchange="onCategoryChange()">
+              <option value="gradient_operators" {% if selected_category=='gradient_operators' %}selected{% endif %}>Operator Gradient</option>
+              <option value="hough_transform" {% if selected_category=='hough_transform' %}selected{% endif %}>Transformasi Hough</option>
+            </select>
+          </div>
+
+          <!-- Gradient Operators Options - DIPERBAIKI -->
+          <div id="ops_gradient_operators" class="mb-2 op-group" {% if selected_category!='gradient_operators' %}style="display:none"{% endif %}>
+            <label class="form-label small-note">Jenis Operator Gradient:</label>
+            <select name="gradient_type" class="form-select" onchange="toggleGradientParams()">
+              <option value="gaussian" {% if gradient_type=='gaussian' %}selected{% endif %}>Gaussian (Turunan 1)</option>
+              <option value="laplace" {% if gradient_type=='laplace' %}selected{% endif %}>Laplace (Turunan 2)</option>
+              <option value="log" {% if gradient_type=='log' %}selected{% endif %}>Laplace of Gaussian</option>
+              <option value="sobel" {% if gradient_type=='sobel' %}selected{% endif %}>Sobel</option>
+              <option value="prewitt" {% if gradient_type=='prewitt' %}selected{% endif %}>Prewitt</option>
+              <option value="roberts" {% if gradient_type=='roberts' %}selected{% endif %}>Roberts</option>
+              <option value="canny" {% if gradient_type=='canny' %}selected{% endif %}>Canny</option>
+            </select>
+
+            <!-- Gaussian & LoG Parameters - DIPERBAIKI -->
+            <div id="gaussian_params" class="params-section mt-2 gradient-param" {% if gradient_type not in ['gaussian', 'log'] %}style="display:none"{% endif %}>
+              <h6>Parameter Gaussian & LoG</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Kernel Size:</label>
+                <input type="number" name="kernel_size" class="form-control" value="{{ kernel_size if kernel_size else 5 }}" min="3" max="15" step="2">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Sigma:</label>
+                <input type="number" step="0.1" name="sigma" class="form-control" value="{{ sigma if sigma else 1.4 }}" min="0.1" max="5.0">
+              </div>
+            </div>
+
+            <!-- Laplace Parameters - DIPERBAIKI -->
+            <div id="laplace_params" class="params-section mt-2 gradient-param" {% if gradient_type != 'laplace' %}style="display:none"{% endif %}>
+              <h6>Parameter Laplace</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Jenis Kernel:</label>
+                <select name="laplacian_kernel" class="form-select">
+                  <option value="1" {% if laplacian_kernel==1 %}selected{% endif %}>4-Neighbor</option>
+                  <option value="2" {% if laplacian_kernel==2 %}selected{% endif %}>8-Neighbor</option>
+                  <option value="3" {% if laplacian_kernel==3 %}selected{% endif %}>Diagonal</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Sobel Parameters - DIPERBAIKI -->
+            <div id="sobel_params" class="params-section mt-2 gradient-param" {% if gradient_type != 'sobel' %}style="display:none"{% endif %}>
+              <h6>Parameter Sobel</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Direction:</label>
+                <select name="sobel_direction" class="form-select">
+                  <option value="both" {% if sobel_direction=='both' %}selected{% endif %}>Both (Magnitude)</option>
+                  <option value="x" {% if sobel_direction=='x' %}selected{% endif %}>Horizontal (X)</option>
+                  <option value="y" {% if sobel_direction=='y' %}selected{% endif %}>Vertical (Y)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Prewitt Parameters - DIPERBAIKI -->
+            <div id="prewitt_params" class="params-section mt-2 gradient-param" {% if gradient_type != 'prewitt' %}style="display:none"{% endif %}>
+              <h6>Parameter Prewitt</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Direction:</label>
+                <select name="prewitt_direction" class="form-select">
+                  <option value="both" {% if prewitt_direction=='both' %}selected{% endif %}>Both (Magnitude)</option>
+                  <option value="x" {% if prewitt_direction=='x' %}selected{% endif %}>Horizontal (X)</option>
+                  <option value="y" {% if prewitt_direction=='y' %}selected{% endif %}>Vertical (Y)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Canny Parameters - DIPERBAIKI -->
+            <div id="canny_params" class="params-section mt-2 gradient-param" {% if gradient_type != 'canny' %}style="display:none"{% endif %}>
+              <h6>Parameter Canny</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Threshold 1:</label>
+                <input type="number" name="threshold1" class="form-control" value="{{ threshold1 if threshold1 else 30 }}" min="0" max="255">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Threshold 2:</label>
+                <input type="number" name="threshold2" class="form-control" value="{{ threshold2 if threshold2 else 100 }}" min="0" max="255">
+              </div>
+            </div>
+          </div>
+
+          <!-- Hough Transform Options - DIPERBAIKI -->
+          <div id="ops_hough_transform" class="mb-2 op-group" {% if selected_category!='hough_transform' %}style="display:none"{% endif %}>
+            <label class="form-label small-note">Jenis Transformasi Hough:</label>
+            <select name="hough_type" class="form-select" onchange="toggleHoughParams()">
+              <option value="line" {% if hough_type=='line' %}selected{% endif %}>Deteksi Garis</option>
+              <option value="circle" {% if hough_type=='circle' %}selected{% endif %}>Deteksi Lingkaran</option>
+              <option value="curve" {% if hough_type=='curve' %}selected{% endif %}>Deteksi Kurva</option>
+            </select>
+
+            <!-- Line Detection Parameters - DIPERBAIKI -->
+            <div id="line_params" class="params-section mt-2 hough-param" {% if hough_type != 'line' %}style="display:none"{% endif %}>
+              <h6>Parameter Deteksi Garis</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Method:</label>
+                <select name="line_method" class="form-select">
+                  <option value="probabilistic" selected>Probabilistic</option>
+                  <option value="standard">Standard</option>
+                </select>
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Threshold:</label>
+                <input type="number" name="hough_threshold" class="form-control" value="{{ hough_threshold if hough_threshold else 80 }}" min="1" max="200">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Min Line Length:</label>
+                <input type="number" name="min_line_length" class="form-control" value="{{ min_line_length if min_line_length else 50 }}" min="1" max="200">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Max Line Gap:</label>
+                <input type="number" name="max_line_gap" class="form-control" value="{{ max_line_gap if max_line_gap else 10 }}" min="1" max="50">
+              </div>
+            </div>
+
+            <!-- Circle Detection Parameters - DIPERBAIKI -->
+            <div id="circle_params" class="params-section mt-2 hough-param" {% if hough_type != 'circle' %}style="display:none"{% endif %}>
+              <h6>Parameter Deteksi Lingkaran</h6>
+              <div class="param-row">
+                <label class="form-label small-note">DP (Inverse Ratio):</label>
+                <input type="number" step="0.1" name="hough_dp" class="form-control" value="{{ hough_dp if hough_dp else 1.2 }}" min="1" max="3">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Min Distance:</label>
+                <input type="number" name="min_dist" class="form-control" value="{{ min_dist if min_dist else 30 }}" min="1" max="100">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Param1 (Canny):</label>
+                <input type="number" name="param1" class="form-control" value="{{ param1 if param1 else 100 }}" min="1" max="100">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Param2 (Accumulator):</label>
+                <input type="number" name="param2" class="form-control" value="{{ param2 if param2 else 30 }}" min="1" max="100">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Min Radius:</label>
+                <input type="number" name="min_radius" class="form-control" value="{{ min_radius if min_radius else 10 }}" min="0" max="100">
+              </div>
+              <div class="param-row">
+                <label class="form-label small-note">Max Radius:</label>
+                <input type="number" name="max_radius" class="form-control" value="{{ max_radius if max_radius else 100 }}" min="0" max="200">
+              </div>
+            </div>
+
+            <!-- Curve Detection Parameters - DIPERBAIKI -->
+            <div id="curve_params" class="params-section mt-2 hough-param" {% if hough_type != 'curve' %}style="display:none"{% endif %}>
+              <h6>Parameter Deteksi Kurva</h6>
+              <div class="param-row">
+                <label class="form-label small-note">Threshold Area:</label>
+                <input type="number" name="curve_threshold" class="form-control" value="20" min="1" max="100">
+              </div>
+            </div>
+          </div>
+
+          <!-- Real-time Processing Controls - DIPERBAIKI -->
+          <div class="realtime-controls">
+            <h6>Kontrol Real-time</h6>
+            
+            <div class="slider-container">
+              <div class="slider-label">
+                <span>Gaussian Kernel</span>
+                <span id="gaussianValue">5</span>
+              </div>
+              <input type="range" class="range-slider" id="gaussianSlider" min="3" max="15" step="2" value="5" oninput="updateRealtimeControl('gaussian', this.value)">
+            </div>
+            
+            <div class="slider-container">
+              <div class="slider-label">
+                <span>Canny Threshold</span>
+                <span id="cannyValue">100</span>
+              </div>
+              <input type="range" class="range-slider" id="cannySlider" min="0" max="255" value="100" oninput="updateRealtimeControl('canny', this.value)">
+            </div>
+          </div>
+
+          <div class="d-grid gap-2">
+            <button class="btn btn-primary" type="submit">Proses Gambar</button>
+            <a class="btn btn-secondary" href="{{ url_for('index') }}">Reset</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-8">
+        <div class="row g-3">
+          <div class="col-md-6 center">
+            <div>
+              <h6>Gambar Asli</h6>
+              {% if orig_url %}
+                <img src="{{ orig_url }}" class="img-box" id="originalImage">
+              {% else %}
+                <div class="img-box center" style="width:420px;height:300px">
+                  <div class="text-muted">Unggah gambar untuk memulai</div>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          <div class="col-md-6 center">
+            <div>
+              <h6>Hasil Pengolahan</h6>
+              {% if res_url %}
+                <img src="{{ res_url }}" class="img-box" id="resultImage">
+              {% else %}
+                <div class="img-box center" style="width:420px;height:300px" id="resultPlaceholder">
+                  <div class="text-muted">Hasil akan tampil di sini</div>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if info %}
+          <div class="mt-3 alert alert-info" id="infoMessage">{{ info }}</div>
+        {% else %}
+          <div class="mt-3 alert alert-info" id="infoMessage" style="display: none;"></div>
+        {% endif %}
+
+        <!-- Image Processing Guide -->
+        <div class="mt-4 card">
+          <div class="card-header bg-primary text-white">
+            <h6 class="mb-0">Panduan Pengolahan Citra Digital</h6>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-6">
+                <div class="operation-section">
+                  <strong>Operator Gradient</strong>
+                  <ul class="small">
+                    <li><strong>Gaussian:</strong> Turunan pertama dengan smoothing Gaussian</li>
+                    <li><strong>Laplace:</strong> Turunan kedua untuk deteksi edge</li>
+                    <li><strong>Laplace of Gaussian:</strong> Kombinasi Gaussian dan Laplace</li>
+                    <li><strong>Sobel:</strong> Deteksi edge dengan kernel Sobel</li>
+                    <li><strong>Prewitt:</strong> Deteksi edge dengan kernel Prewitt</li>
+                    <li><strong>Roberts:</strong> Deteksi edge dengan kernel Roberts Cross</li>
+                    <li><strong>Canny:</strong> Deteksi edge multi-stage yang optimal</li>
+                  </ul>
+                </div>
+                
+                <div class="operation-section">
+                  <strong>Transformasi Hough</strong>
+                  <ul class="small">
+                    <li><strong>Deteksi Garis:</strong> Mengidentifikasi garis lurus dalam gambar</li>
+                    <li><strong>Deteksi Lingkaran:</strong> Mengidentifikasi lingkaran dengan berbagai radius</li>
+                    <li><strong>Deteksi Kurva:</strong> Mengidentifikasi bentuk kurva seperti ellipse</li>
+                  </ul>
+                </div>
+              </div>
+              
+              <div class="col-md-6">
+                <div class="operation-section">
+                  <strong>Parameter Penting</strong>
+                  <ul class="small">
+                    <li><strong>Kernel Size:</strong> Ukuran kernel untuk operasi konvolusi</li>
+                    <li><strong>Sigma:</strong> Parameter smoothing untuk Gaussian (default: 1.4)</li>
+                    <li><strong>Threshold:</strong> Nilai batas untuk deteksi edge</li>
+                    <li><strong>DP (Inverse Ratio):</strong> Rasio akumulator untuk Hough</li>
+                    <li><strong>Min Distance:</strong> Jarak minimum antara deteksi</li>
+                  </ul>
+                </div>
+                
+                <div class="operation-section">
+                  <strong>Aplikasi Praktis</strong>
+                  <ul class="small">
+                    <li>Computer Vision dan Robotika</li>
+                    <li>Pengenalan Pola dan Objek</li>
+                    <li>Analisis Gambar Medis</li>
+                    <li>Sistem Keamanan dan Pengawasan</li>
+                    <li>Augmented Reality</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Feature Information -->
+            <div class="row mt-3">
+              <div class="col-12">
+                <div class="alert alert-warning small">
+                  <strong>Fitur Sistem:</strong>
+                  <ul class="feature-list mb-0">
+                    <li>7 operator gradient berbeda untuk deteksi tepi</li>
+                    <li>3 jenis transformasi Hough untuk deteksi bentuk</li>
+                    <li>Kontrol parameter yang lengkap dan fleksibel</li>
+                    <li>Preview real-time untuk pengaturan cepat</li>
+                    <li>Antarmuka yang intuitif dan mudah digunakan</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cara Penggunaan -->
+            <div class="row mt-3">
+              <div class="col-12">
+                <div class="alert alert-success small">
+                  <strong>Cara Penggunaan:</strong>
+                  <ul class="feature-list mb-0">
+                    <li>Unggah gambar menggunakan tombol di atas</li>
+                    <li>Pilih kategori operasi (Gradient atau Hough)</li>
+                    <li>Pilih jenis operator atau transformasi yang diinginkan</li>
+                    <li>Atur parameter sesuai kebutuhan analisis</li>
+                    <li>Klik Proses Gambar atau gunakan kontrol real-time</li>
+                    <li>Lihat hasil deteksi di panel sebelah kanan</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Technical Information -->
+            <div class="row mt-3">
+              <div class="col-12">
+                <div class="alert alert-info small">
+                  <strong>Informasi Teknis:</strong>
+                  <ul class="feature-list mb-0">
+                    <li>Dibangun dengan OpenCV dan Flask</li>
+                    <li>Mendukung format gambar: PNG, JPG, JPEG, BMP, TIFF</li>
+                    <li>Proses menggunakan algoritma computer vision terstandar</li>
+                    <li>Optimized untuk performa dan akurasi</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+// Function to toggle gradient parameters based on selected type
+function toggleGradientParams() {
+  const gradientType = document.querySelector('select[name="gradient_type"]').value;
+  
+  // Hide all gradient parameter sections first
+  document.querySelectorAll('.gradient-param').forEach(section => {
+    section.style.display = 'none';
+  });
+  
+  // Show the selected parameter section
+  if (gradientType === 'gaussian' || gradientType === 'log') {
+    document.getElementById('gaussian_params').style.display = 'block';
+  } else if (gradientType === 'laplace') {
+    document.getElementById('laplace_params').style.display = 'block';
+  } else if (gradientType === 'sobel') {
+    document.getElementById('sobel_params').style.display = 'block';
+  } else if (gradientType === 'prewitt') {
+    document.getElementById('prewitt_params').style.display = 'block';
+  } else if (gradientType === 'canny') {
+    document.getElementById('canny_params').style.display = 'block';
+  }
+}
+
+// Function to toggle Hough parameters based on selected type
+function toggleHoughParams() {
+  const houghType = document.querySelector('select[name="hough_type"]').value;
+  
+  // Hide all Hough parameter sections first
+  document.querySelectorAll('.hough-param').forEach(section => {
+    section.style.display = 'none';
+  });
+  
+  // Show the selected parameter section
+  if (houghType === 'line') {
+    document.getElementById('line_params').style.display = 'block';
+  } else if (houghType === 'circle') {
+    document.getElementById('circle_params').style.display = 'block';
+  } else if (houghType === 'curve') {
+    document.getElementById('curve_params').style.display = 'block';
+  }
+}
+
+// Function to handle category changes
+function onCategoryChange() {
+  const category = document.getElementById('category').value;
+  
+  // Hide all operation groups first
+  document.querySelectorAll('.op-group').forEach(group => {
+    group.style.display = 'none';
+  });
+  
+  // Show selected operation group
+  const selectedGroup = document.getElementById('ops_' + category);
+  if (selectedGroup) {
+    selectedGroup.style.display = 'block';
+  }
+  
+  // Initialize parameters based on category
+  if (category === 'gradient_operators') {
+    toggleGradientParams();
+  } else if (category === 'hough_transform') {
+    toggleHoughParams();
+  }
+}
+
+// Real-time processing control function
+function updateRealtimeControl(operation, value) {
+  // Update display values
+  if (operation === 'gaussian') {
+    document.getElementById('gaussianValue').textContent = value;
+  } else if (operation === 'canny') {
+    document.getElementById('cannyValue').textContent = value;
+  }
+  
+  // Check if we have an uploaded image
+  const originalImage = document.getElementById('originalImage');
+  if (!originalImage || !originalImage.src) {
+    return; // No valid image loaded
+  }
+  
+  // Send request to server for real-time processing
+  const formData = new FormData();
+  formData.append('operation', operation);
+  formData.append('value', value);
+  
+  fetch('/realtime_processing', {
+    method: 'POST',
+    body: formData
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.error) {
+      console.error('Error:', data.error);
+      return;
+    }
+    
+    // Update result image
+    const resultImage = document.getElementById('resultImage');
+    const resultPlaceholder = document.getElementById('resultPlaceholder');
+    
+    if (resultImage) {
+      resultImage.src = data.result;
+    } else if (resultPlaceholder) {
+      const newImg = document.createElement('img');
+      newImg.id = 'resultImage';
+      newImg.className = 'img-box';
+      newImg.src = data.result;
+      resultPlaceholder.parentNode.replaceChild(newImg, resultPlaceholder);
+    }
+    
+    // Update info message
+    const infoDiv = document.getElementById('infoMessage');
+    if (infoDiv) {
+      infoDiv.textContent = data.info;
+      infoDiv.style.display = 'block';
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+  });
+}
+
+// Initialize sliders with current values from form
+function initializeSliders() {
+  // Gaussian kernel slider
+  const kernelSize = document.querySelector('input[name="kernel_size"]');
+  if (kernelSize && kernelSize.value) {
+    document.getElementById('gaussianSlider').value = kernelSize.value;
+    document.getElementById('gaussianValue').textContent = kernelSize.value;
+  }
+  
+  // Canny threshold slider
+  const threshold1 = document.querySelector('input[name="threshold1"]');
+  if (threshold1 && threshold1.value) {
+    document.getElementById('cannySlider').value = threshold1.value;
+    document.getElementById('cannyValue').textContent = threshold1.value;
+  }
+}
+
+// Event listeners for form inputs to sync with sliders
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialize the page
+  onCategoryChange();
+  initializeSliders();
+  
+  // Sync form inputs with sliders
+  document.querySelector('input[name="kernel_size"]')?.addEventListener('input', function() {
+    document.getElementById('gaussianSlider').value = this.value;
+    document.getElementById('gaussianValue').textContent = this.value;
+  });
+  
+  document.querySelector('input[name="threshold1"]')?.addEventListener('input', function() {
+    document.getElementById('cannySlider').value = this.value;
+    document.getElementById('cannyValue').textContent = this.value;
+  });
+});
+
+// Handle file input change to enable real-time controls
+document.getElementById('fileInput')?.addEventListener('change', function() {
+  // Enable real-time controls when file is selected
+  const sliders = document.querySelectorAll('.range-slider');
+  sliders.forEach(slider => {
+    slider.disabled = false;
+  });
+});
+
+// Initialize parameters on page load
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialize based on current category
+  const category = document.getElementById('category').value;
+  if (category === 'gradient_operators') {
+    toggleGradientParams();
+  } else if (category === 'hough_transform') {
+    toggleHoughParams();
+  }
+});
+</script>
+</body>
+</html>
